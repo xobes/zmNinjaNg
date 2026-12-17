@@ -1,0 +1,63 @@
+# workshop.yaml
+name: build
+base: ubuntu@26.04
+sdks:
+  - name: uv
+  - name: opencode
+  - name: just
+  - name: node
+actions:
+  setup: |
+    set -eoux pipefail
+
+    cd app
+
+    npm install --save-dev fake-indexeddb
+    npm install --save-dev @capacitor/cli@^8
+    sudo apt-get update
+    sudo apt install -y --no-install-recommends node-typescript android-sdk openjdk-21-jdk curl unzip  ca-certificates
+
+    export ANDROID_HOME="$HOME/Android/Sdk"
+    export ANDROID_SDK_ROOT="$ANDROID_HOME"
+    export PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools"
+
+    archive="$HOME/android-tools.zip"
+    sudo rm -f $archive
+    curl --fail --location --retry 3 --retry-all-errors \
+      "https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip" \
+      -o "$archive"
+
+    rm -rf "$ANDROID_HOME/cmdline-tools"
+    rm -rf "$ANDROID_HOME/cmdline-tools"
+    mkdir -p "$ANDROID_HOME/cmdline-tools"
+    unzip -q -o "$archive" -d "$ANDROID_HOME/cmdline-tools"
+    mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" \
+       "$ANDROID_HOME/cmdline-tools/latest"
+    sudo rm -f $archive
+
+    set +o pipefail
+    yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+      --sdk_root="$ANDROID_HOME" --licenses
+    status=$?
+    set -o pipefail
+    if (( status != 0 )); then
+      exit "$status"
+    fi
+
+    "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+      --sdk_root="$ANDROID_HOME" \
+      "platform-tools" "platforms;android-36"
+    ls "$ANDROID_HOME/platforms"
+
+  build: |
+    set -eoux pipefail
+    export ANDROID_HOME="$HOME/Android/Sdk"
+    export ANDROID_SDK_ROOT="$ANDROID_HOME"
+    export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+    cd app
+    # npx cap build android --dev
+    cd android
+    ./gradlew assembleDebug
+  studio: |
+    # Open in Android Studio
+    npm run android:open
